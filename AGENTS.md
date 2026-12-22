@@ -53,7 +53,10 @@ Supporting files: `meta/runtime.yml` (collection action group and `requires_ansi
 
 - GitHub Actions run on PRs to `main`: unit tests (`.github/workflows/unit-tests.yaml`), sanity tests (`.github/workflows/sanity-tests.yaml`), integration tests (`.github/workflows/integration-tests.yaml`), and Galaxy import checks (`.github/workflows/galaxy-importer.yaml`).
 - Unit and sanity workflows each run an upstream job and a downstream job (`ci/downstream.sh -u` / `-s`) that must both pass.
+- Integration tests run on PRs only when runtime files change (`plugins/**`, `tests/integration/**`, `tests/config.yml`, `meta/runtime.yml`, `galaxy.yml`, `Makefile`, or the workflow itself); both integration workflows also support manual `workflow_dispatch` runs.
 - Integration CI starts a Flight Control instance (pinned by `FLIGHTCTL_REF` in the workflow) before running the collection tests.
+- Downstream (`redhat.edge_manager`) integration runs from `.github/workflows/integration-tests-downstream.yaml` via `workflow_dispatch` as part of the release process (see `CONTRIBUTING.md`).
+- Do not add the path-filtered integration workflow to required status checks without a sentinel job that reports success on skip; otherwise docs-only PRs block on a pending check.
 
 ## Commit Messages
 
