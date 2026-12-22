@@ -33,7 +33,7 @@ jobs:
           setup_podman4: yes
 
       - name: Free disk space (runner)
-        uses: jlumbroso/free-disk-space@v1.3.1
+        uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
         with:
           tool-cache: false
           large-packages: true
@@ -60,6 +60,8 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.versions.python }}
+          cache: 'pip'
+          cache-dependency-path: 'collection/requirements.txt'
 
       - name: Install dependencies
         run: |

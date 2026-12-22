@@ -24,7 +24,7 @@ Currently, the publishing to Ansible Galaxy is manual and requires the following
 8. Run the full integration suite against the merged release commit:
     1. Trigger the [Integration tests](https://github.com/flightctl/flightctl-ansible/actions/workflows/integration-tests.yaml) workflow via GitHub Actions `workflow_dispatch` on `main`.
     2. Trigger the [Downstream integration tests](https://github.com/flightctl/flightctl-ansible/actions/workflows/integration-tests-downstream.yaml) workflow via GitHub Actions `workflow_dispatch` on `main`.
-    3. Verify both workflows complete successfully before proceeding.
+    3. Verify both workflows complete successfully and ran on the commit that step 9 tags. Compare each run's `head_sha` with `git rev-parse HEAD`. If either differs, return to step 7 before proceeding.
 9. Use git to tag the release appropriately:
     1. `git tag -n` # see current tags and their comments
     2. `git tag -a NEW_VERSION -m "comment here"` # the comment can be, for example,  "flightctl.core: 0.7.0"
