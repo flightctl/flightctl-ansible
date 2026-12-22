@@ -17,6 +17,7 @@ env:
 jobs:
   test-integration-downstream:
     runs-on: "ubuntu-24.04"
+    timeout-minutes: 120
     strategy:
       matrix:
         versions:
