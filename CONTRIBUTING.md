@@ -21,15 +21,19 @@ Currently, the publishing to Ansible Galaxy is manual and requires the following
     2. Run a basic playbook to verify functionality (examples can be found in demo/README.md)
 6. Commit the changes and create a PR with the changes. Ensure CI tests pass and merge to main.
 7. Pull and checkout the latest code from the main branch.
-8. Use git to tag the release appropriately:
+8. Run the full integration suite against the merged release commit:
+    1. Trigger the [Integration tests](https://github.com/flightctl/flightctl-ansible/actions/workflows/integration-tests.yaml) workflow via GitHub Actions `workflow_dispatch` on `main`.
+    2. Trigger the [Downstream integration tests](https://github.com/flightctl/flightctl-ansible/actions/workflows/integration-tests-downstream.yaml) workflow via GitHub Actions `workflow_dispatch` on `main`.
+    3. Verify both workflows complete successfully before proceeding.
+9. Use git to tag the release appropriately:
     1. `git tag -n` # see current tags and their comments
     2. `git tag -a NEW_VERSION -m "comment here"` # the comment can be, for example,  "flightctl.core: 0.7.0"
     3. `git push origin NEW_VERSION`
-9. Build and push the collection to Galaxy:
+10. Build and push the collection to Galaxy:
     1. Run `ansible-galaxy collection build`
     2. Fetch or configure your [Galaxy Token](https://galaxy.ansible.com/ui/token/) if you have not done so already.
     3. Publish the collection `ansible-galaxy collection publish path/to/built/collection.tar.gz --token=your_token_here`
-10. Verify the new version exists on the [Flightctl Galaxy page](https://galaxy.ansible.com/flightctl/core).
+11. Verify the new version exists on the [Flightctl Galaxy page](https://galaxy.ansible.com/flightctl/core).
 
 ### Publishing to Automation Hub
 
