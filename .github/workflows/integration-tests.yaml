@@ -12,6 +12,7 @@ on:
       - 'meta/runtime.yml'
       - 'galaxy.yml'
       - 'requirements.txt'
+      - 'Makefile'
       - '.github/workflows/integration-tests.yaml'
   workflow_dispatch:
 
