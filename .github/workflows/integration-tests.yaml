@@ -12,7 +12,6 @@ on:
       - 'meta/runtime.yml'
       - 'galaxy.yml'
       - 'requirements.txt'
-      - 'ci/downstream.sh'
       - '.github/workflows/integration-tests.yaml'
   workflow_dispatch:
 
