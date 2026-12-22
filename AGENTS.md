@@ -20,9 +20,9 @@ Ansible collection (`flightctl.core`) for managing Flight Control resources via 
 - Unit tests: `make unit-test` (runs `ansible-test units --docker`)
 - Sanity tests: `make sanity-test` (runs `ansible-test sanity --docker`)
 - Integration tests: `make integration-test` (runs `ansible-test integration --docker`; requires the setup described under Dev Environment)
-- Connection-plugin integration test: `make integration-test-connection` (requires an onboarded device; marked unsupported in CI, needs `--allow-unsupported`)
+- Connection-plugin integration test: set `ansible_flightctl_device_name` in `tests/integration/targets/connection_flightctl_console/test_connection.yml` to your onboarded device, then run `make integration-test-connection` (marked unsupported in CI, needs `--allow-unsupported`)
 - Lint everything: `tox -e lint` (runs `pre-commit run -a`)
-- Via tox: `tox -e unit`, `tox -e sanity`, `tox -e docs`
+- Via tox: `tox -e unit`, `tox -e sanity`, `tox -e docs` (docs build additionally requires `rsync`)
 - Unit tests live in `tests/unit/` (pytest, files named `test_*.py`); integration tests live in `tests/integration/targets/<target_name>/` with `tasks/main.yml` or `runme.sh`.
 
 ## Code Style
