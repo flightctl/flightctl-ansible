@@ -24,7 +24,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  FLIGHTCTL_REF: v1.3.0
+  FLIGHTCTL_REF: ${{ vars.FLIGHTCTL_REF || 'v1.3.0' }}
 
 jobs:
   integration-tests:

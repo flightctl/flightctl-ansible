@@ -29,3 +29,14 @@ jobs:
 
       - name: Run actionlint
         run: ./actionlint -color
+
+      - name: Check FLIGHTCTL_REF consistency
+        run: |
+          upstream="$(grep 'FLIGHTCTL_REF:' .github/workflows/integration-tests.yaml)"
+          downstream="$(grep 'FLIGHTCTL_REF:' .github/workflows/integration-tests-downstream.yaml)"
+          if [ "$upstream" != "$downstream" ]; then
+            echo "::error::FLIGHTCTL_REF definitions differ between integration workflows"
+            echo "integration-tests.yaml: $upstream"
+            echo "integration-tests-downstream.yaml: $downstream"
+            exit 1
+          fi
