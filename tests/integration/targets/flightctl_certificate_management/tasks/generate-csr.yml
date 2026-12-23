@@ -1,11 +1,15 @@
 ---
 - name: Generate EC private key
+  # Keep private key material out of verbose Ansible test logs.
+  no_log: true
   ansible.builtin.command:
     cmd: openssl ecparam -genkey -name prime256v1 -noout
   register: _privkey
   changed_when: false
 
 - name: Generate CSR with matching CN
+  # The private key is passed through stdin to this task.
+  no_log: true
   ansible.builtin.command:
     cmd: openssl req -new -key /dev/stdin -subj "/CN={{ csr_resource_name }}"
   args:
