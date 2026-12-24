@@ -58,6 +58,7 @@ extends_documentation_fragment:
 notes:
   - For resources other than O(kind=Device), O(resource_definition) must be specified when creating or
     updating a resource.
+  - O(kind=EnrollmentApprovalPolicy) is available with the v1.5 API client.
 requirements:
   - jsonpatch
   - jsonschema
@@ -126,6 +127,20 @@ EXAMPLES = r"""
           controlPlaneActions:
             - url: https://example.com/hooks/enrollment
               timeout: 30s
+
+- name: Create an enrollment approval policy
+  flightctl.core.flightctl_resource:
+    kind: EnrollmentApprovalPolicy
+    resource_definition:
+      apiVersion: flightctl.io/v1beta1
+      kind: EnrollmentApprovalPolicy
+      metadata:
+        name: default-approval
+      spec:
+        certificateName: enrollment-cert
+        matchExpression: "device.labels['site'] == 'lab'"
+        deviceLabels:
+          managed: "true"
 
 - name: Configure delta generation for a fleet
   flightctl.core.flightctl_resource:

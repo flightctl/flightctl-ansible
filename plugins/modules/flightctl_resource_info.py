@@ -23,6 +23,9 @@ description:
     than including them in a desired-state resource definition.
   - v1.4 repository placement, catalog compatibility, event reasons/details,
     and vulnerability source fields are preserved in returned API objects.
+  - v1.5 firmware, config-resource, enrollment-credential, update-context, and
+    device-log fields are preserved in returned API objects.
+  - EnrollmentApprovalPolicy resources are available with the v1.5 API client.
 options:
   kind:
     description:
@@ -164,6 +167,10 @@ EXAMPLES = r"""
     kind: CatalogItem
     catalog_name: edge-catalog
     name: edge-agent
+
+- name: Inspect enrollment approval policies
+  flightctl.core.flightctl_resource_info:
+    kind: EnrollmentApprovalPolicy
 """
 
 

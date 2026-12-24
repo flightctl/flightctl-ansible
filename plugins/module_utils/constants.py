@@ -18,6 +18,7 @@ class ResourceType(Enum):
     CSR = "CertificateSigningRequest"
     DEVICE = "Device"
     ENROLLMENT = "EnrollmentRequest"
+    ENROLLMENT_APPROVAL_POLICY = "EnrollmentApprovalPolicy"
     ENROLLMENT_HOOK_POLICY = "EnrollmentHookPolicy"
     EVENT = "Event"
     FLEET = "Fleet"
@@ -46,6 +47,7 @@ try:
     from flightctl.api.labelsyncmapping_api import LabelsyncmappingApi
     from flightctl.api.certificatesigningrequest_api import CertificatesigningrequestApi
     from flightctl.api.enrollmenthookpolicy_api import EnrollmenthookpolicyApi
+    from flightctl.api.enrollmentapprovalpolicy_api import EnrollmentapprovalpolicyApi
     from flightctl.api.enrollmentrequest_api import EnrollmentrequestApi
     from flightctl.api.organization_api import OrganizationApi
     from flightctl.api.repository_api import RepositoryApi
@@ -59,6 +61,7 @@ try:
     from flightctl.models.label_sync_mapping import LabelSyncMapping
     from flightctl.models.certificate_signing_request import CertificateSigningRequest
     from flightctl.models.enrollment_hook_policy import EnrollmentHookPolicy
+    from flightctl.models.enrollment_approval_policy import EnrollmentApprovalPolicy
     from flightctl.models.enrollment_request import EnrollmentRequest
     from flightctl.models.organization import Organization
     from flightctl.models.repository import Repository
@@ -79,14 +82,15 @@ try:
             AuthproviderApi, CatalogApi, DeviceApi, EventApi, FleetApi,
             LabelsyncmappingApi,
             CertificatesigningrequestApi, EnrollmenthookpolicyApi,
-            EnrollmentrequestApi,
+            EnrollmentapprovalpolicyApi, EnrollmentrequestApi,
             OrganizationApi, RepositoryApi, ResourcesyncApi,
         ]
         model: Union[
             AuthProvider, Catalog, CatalogItem, Device, Event, Fleet,
             LabelSyncMapping,
             CertificateSigningRequest, EnrollmentHookPolicy,
-            EnrollmentRequest, Organization, Repository, ResourceSync,
+            EnrollmentApprovalPolicy, EnrollmentRequest, Organization, Repository,
+            ResourceSync,
             EnrollmentConfig, TemplateVersion,
         ]
 
@@ -186,6 +190,16 @@ try:
             list='list_enrollment_requests',
             replace='replace_enrollment_request',
             delete='delete_enrollment_request',
+        ),
+        ResourceType.ENROLLMENT_APPROVAL_POLICY: ApiResource(
+            api=EnrollmentapprovalpolicyApi,
+            model=EnrollmentApprovalPolicy,
+            get='get_enrollment_approval_policy',
+            create='create_enrollment_approval_policy',
+            list='list_enrollment_approval_policies',
+            patch='patch_enrollment_approval_policy',
+            replace='replace_enrollment_approval_policy',
+            delete='delete_enrollment_approval_policy',
         ),
         ResourceType.ENROLLMENT_HOOK_POLICY: ApiResource(
             api=EnrollmenthookpolicyApi,
