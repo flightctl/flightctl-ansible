@@ -33,7 +33,7 @@ def test_enrollment_approval_policy_model_preserves_v1_5_fields():
             "metadata": {"name": "default-policy"},
             "spec": {
                 "certificateName": "enrollment-cert",
-                "matchExpression": "device.labels['site'] == 'lab'",
+                "matchExpression": 'systemInfo.architecture == "amd64"',
                 "deviceLabels": {"managed": "true"},
                 "allowedIncomingLabels": ["site"],
                 "approvalLimit": 10,

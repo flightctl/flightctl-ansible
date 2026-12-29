@@ -202,12 +202,13 @@ def test_resource_returns_server_owned_enrollment_policy_fields(capsys):
         "enrollmentPolicyResourceVersion": "4",
         "enrollmentCertificateName": "enrollment-cert",
     }
-    result, _ = run_module(
+    result, calls = run_module(
         flightctl_resource,
         {"resource_definition": definition},
         [response({}, 404), response({**definition, "status": status}, 201)],
         capsys,
     )
+    assert calls[-1].args[0] == "POST"
     assert result["result"]["status"] == status
 
 

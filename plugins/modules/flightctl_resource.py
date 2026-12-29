@@ -144,7 +144,7 @@ EXAMPLES = r"""
             - url: https://example.com/hooks/enrollment
               timeout: 30s
 
-- name: Create an enrollment approval policy
+- name: Prepare an enrollment approval policy for amd64 devices
   flightctl.core.flightctl_resource:
     kind: EnrollmentApprovalPolicy
     resource_definition:
@@ -154,7 +154,8 @@ EXAMPLES = r"""
         name: default-approval
       spec:
         certificateName: enrollment-cert
-        matchExpression: "device.labels['site'] == 'lab'"
+        enabled: false
+        matchExpression: 'systemInfo.architecture == "amd64"'
         deviceLabels:
           managed: "true"
 
