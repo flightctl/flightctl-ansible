@@ -5,6 +5,9 @@ action_groups:
     - flightctl_resource
     - flightctl_resource_info
     - flightctl_certificate_management
+    - flightctl_certificate_revocation
+    - flightctl_device_enrollment_credential_override
+    - flightctl_device_logs_info
     - flightctl_enrollment_hook_override
     - flightctl_label_sync_provenance_info
     - flightctl_enrollment_config_info

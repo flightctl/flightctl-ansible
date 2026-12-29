@@ -76,6 +76,8 @@ def main():
         )
     )
 
+    if DeviceEnrollmentCredentialOverrideRequest is None:
+        module.fail_json(msg="Device enrollment credential override requires flightctl-client 1.5 or later")
     if module.check_mode:
         module.exit_json(changed=True)
 

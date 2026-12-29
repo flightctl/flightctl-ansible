@@ -1,10 +1,14 @@
-from flightctl.api.enrollmentapprovalpolicy_api import EnrollmentapprovalpolicyApi
-from flightctl.models.enrollment_approval_policy import EnrollmentApprovalPolicy
+import pytest
 
 from plugins.module_utils.constants import API_MAPPING, ResourceType
 
 
 def test_enrollment_approval_policy_is_mapped_as_a_v1beta1_resource():
+    EnrollmentapprovalpolicyApi = pytest.importorskip(
+        "flightctl.api.enrollmentapprovalpolicy_api"
+    ).EnrollmentapprovalpolicyApi
+    from flightctl.models.enrollment_approval_policy import EnrollmentApprovalPolicy
+
     mapping = API_MAPPING[ResourceType.ENROLLMENT_APPROVAL_POLICY]
 
     assert mapping.api is EnrollmentapprovalpolicyApi
@@ -19,6 +23,9 @@ def test_enrollment_approval_policy_is_mapped_as_a_v1beta1_resource():
 
 
 def test_enrollment_approval_policy_model_preserves_v1_5_fields():
+    EnrollmentApprovalPolicy = pytest.importorskip(
+        "flightctl.models.enrollment_approval_policy"
+    ).EnrollmentApprovalPolicy
     policy = EnrollmentApprovalPolicy.from_dict(
         {
             "apiVersion": "flightctl.io/v1beta1",

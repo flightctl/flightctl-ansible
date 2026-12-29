@@ -44,13 +44,14 @@ options:
     description:
       - Journal boot selector.
     type: str
+    choices: [current, previous]
   path:
     description:
       - Absolute path of the file to read when source is file.
     type: str
   follow:
     description:
-      - Stream new log content as it is produced.
+      - Collect new log content until the stream ends. Incompatible with O(line_offset) when enabled.
     type: bool
   tail_lines:
     description:
@@ -137,7 +138,7 @@ def _decode_log_response(response):
 
 def _parse_log_records(raw):
     records = []
-    for line in raw.splitlines():
+    for line in raw.split("\n"):
         if line.strip():
             records.append(json.loads(line))
     return records
@@ -150,7 +151,7 @@ def main():
             source=dict(type="str", choices=["journal", "file"], required=True),
             units=dict(type="list", elements="str"),
             priority=dict(type="str"),
-            boot=dict(type="str"),
+            boot=dict(type="str", choices=["current", "previous"]),
             path=dict(type="str"),
             follow=dict(type="bool"),
             tail_lines=dict(type="int"),
@@ -159,15 +160,23 @@ def main():
             since_time=dict(type="str"),
             until_time=dict(type="str"),
         ),
-        mutually_exclusive=[("since_seconds", "since_time"), ("follow", "line_offset")],
+        mutually_exclusive=[("since_seconds", "since_time")],
         required_if=[("source", "file", ["path"], True)],
     )
 
     if module.params["source"] == "journal" and module.params.get("path"):
         module.fail_json(msg="path is only valid when source is file")
+    if module.params["source"] == "file":
+        for key in ("units", "priority", "boot", "since_seconds", "since_time", "until_time"):
+            if module.params.get(key) is not None:
+                module.fail_json(msg=f"{key} is only valid when source is journal")
+    if module.params.get("follow") and module.params.get("line_offset") is not None:
+        module.fail_json(msg="line_offset cannot be used when follow is true")
 
     try:
         api = DeviceApi(module.client)
+        if not hasattr(api, "get_device_logs"):
+            module.fail_json(msg="Device logs require flightctl-client 1.5 or later")
         response = module.call_api(
             api.get_device_logs,
             module.params["name"],
@@ -184,7 +193,12 @@ def main():
             until_time=module.params.get("until_time"),
         )
         raw = _decode_log_response(response)
-        module.exit_json(changed=False, result={"records": _parse_log_records(raw), "raw": raw})
+        records = _parse_log_records(raw)
+        result = {"records": records, "raw": raw}
+        if records and "status" in records[-1]:
+            status = records[-1]["status"]
+            module.fail_json(msg=f"Device log stream failed ({status['code']}): {status['message']}", result=result)
+        module.exit_json(changed=False, result=result)
     except (ApiException, FlightctlException, ValueError, json.JSONDecodeError) as exc:
         module.fail_json(msg=f"Failed to get device logs: {exc}")
 

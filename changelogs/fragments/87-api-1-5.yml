@@ -1,0 +1,7 @@
+minor_changes:
+  - flightctl_certificate_management - support a rejection reason and resource version when deciding an EnrollmentRequest.
+  - flightctl_resource and flightctl_resource_info - support EnrollmentApprovalPolicy, date-specific update windows, OCI device pull access and enrollment and update stage selectors with the 1.5 client.
+  - Add modules for certificate revocation, device enrollment credential override and device logs to the core action group.
+  - flightctl_resource - return server-owned response fields after resource mutations.
+bugfixes:
+  - flightctl_device_logs_info - report terminal stream errors and accept a line offset with follow disabled.

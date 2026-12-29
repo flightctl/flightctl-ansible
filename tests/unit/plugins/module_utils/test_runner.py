@@ -364,6 +364,7 @@ def test_perform_approval__approval_of_already_approved_enrollment_returns_early
     mock_approval.approved = True
     mock_status = MagicMock()
     mock_status.approval = mock_approval
+    mock_status.rejection = None
     mock_approved_enrollment_response = MagicMock(spec=EnrollmentRequest)
     mock_approved_enrollment_response.status = mock_status
     mock_module.get.return_value = mock_approved_enrollment_response

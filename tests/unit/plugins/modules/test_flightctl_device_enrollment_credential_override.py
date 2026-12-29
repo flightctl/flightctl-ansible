@@ -1,7 +1,8 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from flightctl.models.device_enrollment_credential_override_request import (
+
+from plugins.modules.flightctl_device_enrollment_credential_override import (
     DeviceEnrollmentCredentialOverrideRequest,
 )
 
@@ -20,6 +21,8 @@ def _mock_module(check_mode=False):
 
 
 def test_device_enrollment_credential_override_calls_api_with_reason():
+    if DeviceEnrollmentCredentialOverrideRequest is None:
+        pytest.skip("Requires the 1.5 device enrollment credential override API")
     module = _mock_module()
     api = MagicMock()
     result = {"metadata": {"name": "device-1"}}
@@ -46,6 +49,7 @@ def test_device_enrollment_credential_override_calls_api_with_reason():
 
 def test_device_enrollment_credential_override_check_mode_does_not_call_api():
     module = _mock_module(check_mode=True)
+    module.fail_json.side_effect = SystemExit(1)
 
     with patch(MODULE_CLASS, return_value=module), patch(API_CLASS) as api_class:
         from plugins.modules.flightctl_device_enrollment_credential_override import (
@@ -57,4 +61,9 @@ def test_device_enrollment_credential_override_check_mode_does_not_call_api():
 
     api_class.assert_not_called()
     module.call_api.assert_not_called()
-    module.exit_json.assert_called_once_with(changed=True)
+    if DeviceEnrollmentCredentialOverrideRequest is None:
+        module.fail_json.assert_called_once_with(
+            msg="Device enrollment credential override requires flightctl-client 1.5 or later"
+        )
+    else:
+        module.exit_json.assert_called_once_with(changed=True)

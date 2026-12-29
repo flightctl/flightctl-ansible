@@ -39,6 +39,18 @@ options:
     description:
       - Labels that will be applied on approval.
     type: dict
+  reason:
+    description:
+      - Reason recorded when rejecting an EnrollmentRequest. Requires Flight Control and flightctl-client 1.5 or later.
+      - The server accepts up to 1024 characters after trimming whitespace and records C(Manually rejected) when the reason is omitted or blank.
+    type: str
+    version_added: 1.9.0
+  resource_version:
+    description:
+      - Expected C(metadata.resourceVersion) of the EnrollmentRequest. Requires Flight Control and flightctl-client 1.5 or later.
+      - Required to approve a manually rejected request. For a pending request the server checks this value before applying the decision.
+    type: str
+    version_added: 1.9.0
 extends_documentation_fragment:
   - flightctl.core.auth
 requirements:
@@ -52,6 +64,7 @@ EXAMPLES = r"""
 - name: Approve an enrollment request
   flightctl.core.flightctl_certificate_management:
     kind: EnrollmentRequest
+    name: device-01
     approved: true
     approved_by: ExampleUser
     labels:
@@ -60,14 +73,21 @@ EXAMPLES = r"""
 - name: Deny an enrollment request
   flightctl.core.flightctl_certificate_management:
     kind: EnrollmentRequest
+    name: device-01
     approved: false
-    approved_by: ExampleUser
-    labels:
-      some_label: label_value
+    reason: Device serial number does not match the enrollment record
+
+- name: Approve a previously rejected request at the version reviewed by the operator
+  flightctl.core.flightctl_certificate_management:
+    kind: EnrollmentRequest
+    name: device-01
+    approved: true
+    resource_version: "{{ reviewed_resource_version }}"
 
 - name: Approve a certificate signing request
   flightctl.core.flightctl_certificate_management:
     kind: CertificateSigningRequest
+    name: device-01
     approved: true
     labels:
       some_label: label_value
@@ -87,6 +107,8 @@ def main():
         approved=dict(type="bool", required=True),
         approved_by=dict(type="str"),
         labels=dict(type="dict"),
+        reason={"type": "str"},
+        resource_version={"type": "str"},
     )
     module = FlightctlAPIModule(
         argument_spec=argument_spec,

@@ -23,8 +23,10 @@ description:
     than including them in a desired-state resource definition.
   - v1.4 repository placement, catalog compatibility, event reasons/details,
     and vulnerability source fields are preserved in returned API objects.
-  - v1.5 firmware, config-resource, enrollment-credential, update-context, and
-    device-log fields are preserved in returned API objects.
+  - Device responses expose config resources, enrollment credentials, update context, and device-log capabilities when reported by the server.
+    Firmware fields are available on servers that expose the firmware API.
+  - Read C(status.agentStatusVersion) and C(status.systemInfo) on Devices, C(status.rejection) on EnrollmentRequests,
+    and C(status.issuedAt) and C(status.revocation) on CertificateSigningRequests.
   - EnrollmentApprovalPolicy resources are available with the v1.5 API client.
 options:
   kind:
@@ -58,6 +60,7 @@ options:
     description:
       - A selector to filter based on object fields.  Accepts a a comma-separated list of V(key1=value1,key2=value2)
       - This option is not supported when O(kind=LabelSyncMapping).
+      - With API 1.5, use C(status.updateStage) on Devices or C(enrollmentCredential) on CertificateSigningRequests.
     type: str
   owner:
     description:
@@ -130,10 +133,15 @@ EXAMPLES = r"""
     kind: Device
     status_filter: ['updated.status=OutOfDate']
 
-- name: Get devices filtered by a field selector
+- name: Get devices staging or applying an update
   flightctl.core.flightctl_resource_info:
     kind: Device
-    field_selector: "metadata.name!=some_value"
+    field_selector: "status.updateStage in (Staged,Applying)"
+
+- name: List certificate signing requests for enrollment credentials
+  flightctl.core.flightctl_resource_info:
+    kind: CertificateSigningRequest
+    field_selector: "enrollmentCredential=true"
 
 - name: Get all template versions for a specific fleet
   flightctl.core.flightctl_resource_info:

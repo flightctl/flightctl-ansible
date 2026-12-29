@@ -40,8 +40,11 @@ try:
     from flightctl.models.device_decommission_target_type import (
         DeviceDecommissionTargetType,
     )
+    from flightctl.models.device_spec import DeviceSpec
     from flightctl.models.enrollment_request_approval import EnrollmentRequestApproval
     from flightctl.models.list_meta import ListMeta
+    from flightctl.models.oci_repo_spec import OciRepoSpec
+    from flightctl.models.update_schedule import UpdateSchedule
     from flightctl.v1alpha1.api_client import ApiClient as V1Alpha1ApiClient
     from flightctl.v1alpha1.configuration import Configuration as V1Alpha1Configuration
 
@@ -80,16 +83,26 @@ class ListProtocol(Protocol):
 def _validate_resource_definition(
     resource: ResourceType, definition: Dict[str, Any]
 ) -> None:
-    if resource is not ResourceType.REPOSITORY:
-        return
-
     spec = definition.get("spec")
+    if resource is ResourceType.FLEET and isinstance(spec, dict):
+        template = spec.get("template")
+        spec = template.get("spec") if isinstance(template, dict) else None
     if not isinstance(spec, dict):
         return
-    if spec.get("repository") is not None and spec.get("namespace") is not None:
-        raise ValueError(
-            "Repository spec.repository and spec.namespace are mutually exclusive"
-        )
+    if resource is ResourceType.REPOSITORY:
+        if spec.get("repository") is not None and spec.get("namespace") is not None:
+            raise ValueError("Repository spec.repository and spec.namespace are mutually exclusive")
+        if "devicePullAccess" in spec and "device_pull_access" not in OciRepoSpec.model_fields:
+            raise ValueError("devicePullAccess requires flightctl-client 1.5 or later")
+    if resource in (ResourceType.DEVICE, ResourceType.FLEET):
+        if "firmware" in spec and "firmware" not in DeviceSpec.model_fields:
+            raise ValueError("firmware requires a client and server that expose the firmware API")
+        policy = spec.get("updatePolicy")
+        if isinstance(policy, dict) and "one_time_windows" not in UpdateSchedule.model_fields:
+            for key in ("downloadSchedule", "updateSchedule"):
+                schedule = policy.get(key)
+                if isinstance(schedule, dict) and "oneTimeWindows" in schedule:
+                    raise ValueError("oneTimeWindows requires flightctl-client 1.5 or later")
 
 
 @dataclass

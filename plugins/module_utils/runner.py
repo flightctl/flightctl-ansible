@@ -13,7 +13,7 @@ from .constants import ResourceType
 from .exceptions import FlightctlException, ValidationException
 from .options import ApprovalOptions, GetOptions
 from .resources import create_definitions
-from .sdk_utils import normalize_sdk_output
+from .sdk_utils import serialize_sdk_output
 
 try:
     from flightctl.models.enrollment_request import EnrollmentRequest
@@ -181,7 +181,7 @@ def perform_action(module, definition: Dict[str, Any]) -> Tuple[bool, Dict[str, 
     if result is None:
         raise FlightctlException("No result returned from operation.")
 
-    return changed, normalize_sdk_output(result.to_dict())
+    return changed, serialize_sdk_output(result)
 
 
 def perform_approval(module: FlightctlAPIModule) -> None:
@@ -208,7 +208,9 @@ def perform_approval(module: FlightctlAPIModule) -> None:
         name=module.params.get("name"),
         approved=module.params.get("approved"),
         approved_by=module.params.get("approved_by"),
-        labels=module.params.get("labels")
+        labels=module.params.get("labels"),
+        reason=module.params.get("reason"),
+        resource_version=module.params.get("resource_version"),
     )
 
     try:
@@ -219,10 +221,13 @@ def perform_approval(module: FlightctlAPIModule) -> None:
         existing = module.get(get_options)
         currently_approved = None
         if isinstance(existing, EnrollmentRequest):
-            try:
-                currently_approved = existing.status.approval.approved
-            except AttributeError:
-                pass
+            status = existing.status
+            if status and status.approval:
+                currently_approved = status.approval.approved
+            if status and getattr(status, "rejection", None):
+                currently_approved = any(c.type == "Approved" and c.status == "True" for c in status.conditions or [])
+                if approval_options.approved and not currently_approved and not approval_options.resource_version:
+                    raise ValidationException("resource_version is required to approve a manually rejected EnrollmentRequest")
         elif isinstance(existing, CertificateSigningRequest):
             try:
                 conditions = existing.status.conditions

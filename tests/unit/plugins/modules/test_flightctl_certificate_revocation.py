@@ -1,7 +1,8 @@
 from unittest.mock import MagicMock, patch
 
 import pytest
-from flightctl.models.enrollment_certificate_revocation_request import (
+
+from plugins.modules.flightctl_certificate_revocation import (
     EnrollmentCertificateRevocationRequest,
 )
 
@@ -20,6 +21,8 @@ def _mock_module(check_mode=False):
 
 
 def test_certificate_revocation_calls_api_with_reason():
+    if EnrollmentCertificateRevocationRequest is None:
+        pytest.skip("Requires the 1.5 certificate revocation API")
     module = _mock_module()
     api = MagicMock()
     result = {"metadata": {"name": "enrollment-csr"}}
@@ -44,6 +47,7 @@ def test_certificate_revocation_calls_api_with_reason():
 
 def test_certificate_revocation_check_mode_does_not_call_api():
     module = _mock_module(check_mode=True)
+    module.fail_json.side_effect = SystemExit(1)
 
     with patch(MODULE_CLASS, return_value=module), patch(API_CLASS) as api_class:
         from plugins.modules.flightctl_certificate_revocation import main
@@ -53,4 +57,9 @@ def test_certificate_revocation_check_mode_does_not_call_api():
 
     api_class.assert_not_called()
     module.call_api.assert_not_called()
-    module.exit_json.assert_called_once_with(changed=True)
+    if EnrollmentCertificateRevocationRequest is None:
+        module.fail_json.assert_called_once_with(
+            msg="Certificate revocation requires flightctl-client 1.5 or later"
+        )
+    else:
+        module.exit_json.assert_called_once_with(changed=True)

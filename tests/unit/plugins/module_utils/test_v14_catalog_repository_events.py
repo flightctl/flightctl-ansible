@@ -126,15 +126,15 @@ def test_auth_provider_prompt_round_trips_through_generic_create(api_module):
 
 
 @pytest.mark.parametrize("prompt", [None, pytest.param("omitted", id="omitted")])
-def test_auth_provider_prompt_defaults_to_login(prompt):
+def test_auth_provider_leaves_unspecified_prompt_to_the_server(prompt):
     definition = _auth_provider_definition(None)
     if prompt == "omitted":
         definition["spec"].pop("prompt")
 
     provider = AuthProvider.from_dict(definition)
 
-    assert provider.spec.actual_instance.prompt == "login"
-    assert provider.to_dict()["spec"]["prompt"] == "login"
+    assert provider.spec.actual_instance.prompt is None
+    assert provider.to_dict()["spec"].get("prompt") is None
 
 
 def test_auth_provider_rejects_non_printable_prompt():

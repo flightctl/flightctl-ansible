@@ -30,8 +30,6 @@
       name: "{{ enrollment_name }}"
       approved: false
       approved_by: "ansible-integration-testing"
-      labels:
-        testing_label: is_set_during_testing
     check_mode: true
 
   - name: Get the enrollment request
@@ -54,8 +52,6 @@
       name: "{{ enrollment_name }}"
       approved: false
       approved_by: "ansible-integration-testing"
-      labels:
-        testing_label: is_set_during_testing
     register: approve_result
 
   - name: Assert that approval request succeeded
@@ -74,7 +70,7 @@
     ansible.builtin.assert:
       that:
         - enrollment_result is success
-        - check_result.result.data[0].status.get('approval', None) == None
+        - not (enrollment_result.result.data[0].status.get('approval') or {}).get('approved', false)
 
   always:
     - name: Delete enrollment request

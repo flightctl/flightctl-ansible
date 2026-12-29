@@ -59,6 +59,8 @@ notes:
   - For resources other than O(kind=Device), O(resource_definition) must be specified when creating or
     updating a resource.
   - O(kind=EnrollmentApprovalPolicy) is available with the v1.5 API client.
+  - Set C(spec.devicePullAccess) on an OCI Repository to deliver its configured registry credentials and transport settings to devices.
+  - Use C(oneTimeWindows) in a Device or Fleet template download or update schedule for date-specific maintenance.
 requirements:
   - jsonpatch
   - jsonschema
@@ -67,6 +69,20 @@ requirements:
 """
 
 EXAMPLES = r"""
+- name: Schedule a device update during a one-time maintenance window
+  flightctl.core.flightctl_resource:
+    kind: Device
+    name: device-01
+    resource_definition:
+      spec:
+        updatePolicy:
+          updateSchedule:
+            timeZone: Europe/Paris
+            oneTimeWindows:
+              - date: "2027-01-15"
+                startTime: "22:00"
+                startGraceDuration: 30m
+
 - name: Create a device
   flightctl.core.flightctl_resource:
     kind: Device
