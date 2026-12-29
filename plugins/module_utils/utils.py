@@ -102,16 +102,15 @@ def get_patch(old: Dict[str, Any], new: Dict[str, Any]) -> List[Dict[str, Any]]:
         # for key in old.keys() - new.keys():
         #     patch.append({"op": "remove", "path": f"{path}/{key}"})
 
-        for key in new.keys() - old.keys():
-            patch.append({"op": "add", "path": f"{path}/{key}", "value": new[key]})
-
-        for key in old.keys() & new.keys():
-            old_value = old[key]
-            new_value = new[key]
-            if isinstance(old_value, dict) and isinstance(new_value, dict):
-                recursive_diff(old_value, new_value, f"{path}/{key}")
-            elif old_value != new_value:
-                patch.append({"op": "replace", "path": f"{path}/{key}", "value": new_value})
+        for key, new_value in new.items():
+            # RFC 6901 escapes each key independently, including qualified label names.
+            pointer = path + "/" + str(key).replace("~", "~0").replace("/", "~1")
+            if key not in old:
+                patch.append({"op": "add", "path": pointer, "value": new_value})
+            elif isinstance(old[key], dict) and isinstance(new_value, dict):
+                recursive_diff(old[key], new_value, pointer)
+            elif old[key] != new_value:
+                patch.append({"op": "replace", "path": pointer, "value": new_value})
 
     recursive_diff(old, new, '')
 

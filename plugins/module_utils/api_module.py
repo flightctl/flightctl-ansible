@@ -571,6 +571,9 @@ class FlightctlAPIModule(FlightctlModule):
         name = existing["metadata"]["name"]
 
         patch = get_patch(existing, definition)
+        if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+            # The policy API treats this as a precondition, never as a writable field.
+            patch = [op for op in patch if op["path"] != "/metadata/resourceVersion"]
         obj, error = json_patch(existing, patch)
         if error:
             raise FlightctlException(f"There was an error with json_patch: {error}")
@@ -580,9 +583,17 @@ class FlightctlAPIModule(FlightctlModule):
             api_type = API_MAPPING[resource]
             api_instance = api_type.api(self._get_client(resource))
             patch_call = getattr(api_instance, api_type.patch)
-            patch_cls = _resolve_for_version(
-                api_type.api_version, "models.patch_request_inner", "PatchRequestInner"
-            )
+            if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+                version = definition["metadata"].get("resourceVersion", existing["metadata"]["resourceVersion"])
+                patch.insert(0, {"op": "test", "path": "/metadata/resourceVersion", "value": version})
+                patch_cls = _resolve_for_version(
+                    api_type.api_version, "models.enrollment_approval_policy_patch_request_inner",
+                    "EnrollmentApprovalPolicyPatchRequestInner",
+                )
+            else:
+                patch_cls = _resolve_for_version(
+                    api_type.api_version, "models.patch_request_inner", "PatchRequestInner"
+                )
             api_exc = _resolve_for_version(
                 api_type.api_version, "exceptions", "ApiException"
             )

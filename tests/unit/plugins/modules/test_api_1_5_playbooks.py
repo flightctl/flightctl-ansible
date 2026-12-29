@@ -212,6 +212,54 @@ def test_resource_returns_server_owned_enrollment_policy_fields(capsys):
     assert result["result"]["status"] == status
 
 
+@pytest.mark.skipif(not HAS_DECISION_FIELDS, reason="Requires EnrollmentApprovalPolicy")
+@pytest.mark.parametrize("expected_version", [None, "4"])
+@pytest.mark.parametrize("replace", [False, True])
+def test_policy_updates_preserve_the_reviewed_version(
+    expected_version, replace, capsys
+):
+    policy = resource(
+        "EnrollmentApprovalPolicy",
+        {
+            "certificateName": "enrollment-cert",
+            "matchExpression": "false",
+            "deviceLabels": {},
+        },
+    )
+    policy["metadata"].update(resourceVersion="7", labels={"site.example/zone": "west"})
+    definition = {
+        **policy,
+        "metadata": {"name": "edge-01", "labels": {"site.example/zone": "east"}},
+    }
+    if expected_version:
+        definition["metadata"]["resourceVersion"] = expected_version
+    result, calls = run_module(
+        flightctl_resource,
+        {"resource_definition": definition, "force_update": replace},
+        [response(policy), response(policy)],
+        capsys,
+    )
+    assert result["changed"]
+    body = calls[1].kwargs["body"]
+    if replace:
+        assert calls[1].args[0] == "PUT"
+        assert body["metadata"]["resourceVersion"] == (expected_version or "7")
+    else:
+        assert calls[1].args[0] == "PATCH"
+        assert body == [
+            {
+                "op": "test",
+                "path": "/metadata/resourceVersion",
+                "value": expected_version or "7",
+            },
+            {
+                "op": "replace",
+                "path": "/metadata/labels/site.example~1zone",
+                "value": "east",
+            },
+        ]
+
+
 @pytest.mark.skipif(
     not HAS_DECISION_FIELDS, reason="Requires the 1.5 rendered Device response"
 )

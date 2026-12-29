@@ -139,6 +139,9 @@ def perform_action(module, definition: Dict[str, Any]) -> Tuple[bool, Dict[str, 
 
             try:
                 if module.params.get("force_update"):
+                    if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+                        observed = existing_result.data[0].to_dict()["metadata"]["resourceVersion"]
+                        definition["metadata"].setdefault("resourceVersion", observed)
                     result = module.replace(resource, definition, parent_name)
                     changed |= True
                 else:

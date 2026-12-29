@@ -4,4 +4,5 @@ minor_changes:
   - Add modules for certificate revocation, device enrollment credential override and device logs to the core action group.
   - flightctl_resource - return server-owned response fields after resource mutations.
 bugfixes:
+  - flightctl_resource - include the resource version when patching or replacing enrollment approval policies and escape qualified label names in JSON Patch paths.
   - flightctl_device_logs_info - report terminal stream errors and accept a line offset with follow disabled.

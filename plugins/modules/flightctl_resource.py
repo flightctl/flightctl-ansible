@@ -59,6 +59,7 @@ notes:
   - For resources other than O(kind=Device), O(resource_definition) must be specified when creating or
     updating a resource.
   - O(kind=EnrollmentApprovalPolicy) is available with the v1.5 API client.
+    Updates use the observed C(metadata.resourceVersion). Include a reviewed C(metadata.resourceVersion) to reject concurrent changes since that version.
   - Set C(spec.devicePullAccess) on an OCI Repository to deliver its configured registry credentials and transport settings to devices.
   - Use C(oneTimeWindows) in a Device or Fleet template download or update schedule for date-specific maintenance.
 requirements:
