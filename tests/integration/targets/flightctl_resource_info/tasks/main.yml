@@ -1,4 +1,7 @@
 ---
+  - name: Allocate names for this resource info test run
+    ansible.builtin.set_fact:
+      resource_info_run_id: "{{ lookup('ansible.builtin.password', '/dev/null', length=12, chars=['ascii_lowercase', 'digits']) }}"
   - include_tasks: devices.yml
   - include_tasks: fleets.yml
   - include_tasks: repository.yml

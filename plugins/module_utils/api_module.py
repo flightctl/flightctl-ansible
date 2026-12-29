@@ -42,6 +42,8 @@ try:
     )
     from flightctl.models.enrollment_request_approval import EnrollmentRequestApproval
     from flightctl.models.list_meta import ListMeta
+    from flightctl.models.oci_repo_spec import OciRepoSpec
+    from flightctl.models.update_schedule import UpdateSchedule
     from flightctl.v1alpha1.api_client import ApiClient as V1Alpha1ApiClient
     from flightctl.v1alpha1.configuration import Configuration as V1Alpha1Configuration
 
@@ -77,19 +79,38 @@ class ListProtocol(Protocol):
         return {}
 
 
-def _validate_resource_definition(
+def validate_resource_definition(
     resource: ResourceType, definition: Dict[str, Any]
 ) -> None:
-    if resource is not ResourceType.REPOSITORY:
-        return
-
     spec = definition.get("spec")
+    if resource is ResourceType.FLEET and isinstance(spec, dict):
+        template = spec.get("template")
+        spec = template.get("spec") if isinstance(template, dict) else None
     if not isinstance(spec, dict):
         return
-    if spec.get("repository") is not None and spec.get("namespace") is not None:
-        raise ValueError(
-            "Repository spec.repository and spec.namespace are mutually exclusive"
-        )
+    if resource is ResourceType.REPOSITORY:
+        if spec.get("repository") is not None and spec.get("namespace") is not None:
+            raise ValueError("Repository spec.repository and spec.namespace are mutually exclusive")
+        if "devicePullAccess" in spec and "device_pull_access" not in OciRepoSpec.model_fields:
+            raise ValueError("devicePullAccess requires flightctl-client 1.5 or later")
+    if resource in (ResourceType.DEVICE, ResourceType.FLEET):
+        if "firmware" in spec:
+            path = (
+                "spec.template.spec.firmware"
+                if resource is ResourceType.FLEET
+                else "spec.firmware"
+            )
+            raise ValueError(f"The public Flight Control 1.5 API does not support {path}")
+        if spec.get("configResources") is not None:
+            raise ValueError(
+                "configResources is rendered by the server and cannot be set in a resource definition"
+            )
+        policy = spec.get("updatePolicy")
+        if isinstance(policy, dict) and "one_time_windows" not in UpdateSchedule.model_fields:
+            for key in ("downloadSchedule", "updateSchedule"):
+                schedule = policy.get(key)
+                if isinstance(schedule, dict) and "oneTimeWindows" in schedule:
+                    raise ValueError("oneTimeWindows requires flightctl-client 1.5 or later")
 
 
 @dataclass
@@ -516,7 +537,7 @@ class FlightctlAPIModule(FlightctlModule):
         )
 
         try:
-            _validate_resource_definition(resource, definition)
+            validate_resource_definition(resource, definition)
             request_obj = api_type.model.from_dict(definition)
             if resource in NESTED_RESOURCES and parent_name:
                 return self.call_api(create_call, parent_name, request_obj)
@@ -552,12 +573,15 @@ class FlightctlAPIModule(FlightctlModule):
         Raises:
             FlightctlException: If the update fails or there are errors with the patch.
         """
-        _validate_resource_definition(resource, definition)
+        validate_resource_definition(resource, definition)
         changed: bool = False
         existing = existing_obj.to_dict()
         name = existing["metadata"]["name"]
 
         patch = get_patch(existing, definition)
+        if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+            # The policy API treats this as a precondition, never as a writable field.
+            patch = [op for op in patch if op["path"] != "/metadata/resourceVersion"]
         obj, error = json_patch(existing, patch)
         if error:
             raise FlightctlException(f"There was an error with json_patch: {error}")
@@ -567,9 +591,17 @@ class FlightctlAPIModule(FlightctlModule):
             api_type = API_MAPPING[resource]
             api_instance = api_type.api(self._get_client(resource))
             patch_call = getattr(api_instance, api_type.patch)
-            patch_cls = _resolve_for_version(
-                api_type.api_version, "models.patch_request_inner", "PatchRequestInner"
-            )
+            if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+                version = definition["metadata"].get("resourceVersion", existing["metadata"]["resourceVersion"])
+                patch.insert(0, {"op": "test", "path": "/metadata/resourceVersion", "value": version})
+                patch_cls = _resolve_for_version(
+                    api_type.api_version, "models.enrollment_approval_policy_patch_request_inner",
+                    "EnrollmentApprovalPolicyPatchRequestInner",
+                )
+            else:
+                patch_cls = _resolve_for_version(
+                    api_type.api_version, "models.patch_request_inner", "PatchRequestInner"
+                )
             api_exc = _resolve_for_version(
                 api_type.api_version, "exceptions", "ApiException"
             )
@@ -616,7 +648,7 @@ class FlightctlAPIModule(FlightctlModule):
         )
 
         try:
-            _validate_resource_definition(resource, definition)
+            validate_resource_definition(resource, definition)
             request_obj = api_type.model.from_dict(definition)
             if resource in NESTED_RESOURCES and parent_name:
                 return self.call_api(replace_call, parent_name, name, request_obj)

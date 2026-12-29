@@ -1,10 +1,11 @@
 ---
 - name: Test Get Device Info
   vars:
-    device_name: ansible-integration-test-device
-    device_name_with_label_1: ansible-integration-test-device-label-1
-    device_name_with_label_2: ansible-integration-test-device-label-2
-    fleet_name: ansible-integration-test-fleet
+    device_name: "info-{{ resource_info_run_id }}-device"
+    device_name_with_label_1: "info-{{ resource_info_run_id }}-label-1"
+    device_name_with_label_2: "info-{{ resource_info_run_id }}-label-2"
+    fleet_name: "info-{{ resource_info_run_id }}-fleet"
+    test_devices: ["{{ device_name }}", "{{ device_name_with_label_1 }}", "{{ device_name_with_label_2 }}"]
     connection_info: &connection_info
       flightctl_token: "{{ flightctl_token | default(omit)}}"
       flightctl_host: "{{ flightctl_host }}"
@@ -35,6 +36,7 @@
         metadata:
           labels:
             fleet: "{{ fleet_name }}"
+            ansible-test-run: "{{ resource_info_run_id }}"
 
   - name: Get test device
     flightctl.core.flightctl_resource_info:
@@ -47,7 +49,7 @@
     ansible.builtin.assert:
       that:
         - device_result is success
-        - device_result.result.data[0].metadata.name == "ansible-integration-test-device"
+        - device_result.result.data[0].metadata.name == device_name
 
   - name: Get rendered spec for the test device
     flightctl.core.flightctl_resource_info:
@@ -93,6 +95,7 @@
         metadata:
           labels:
             machine_type: forklift
+            ansible-test-run: "{{ resource_info_run_id }}"
 
   - name: Create a second test device with a label
     flightctl.core.flightctl_resource:
@@ -104,12 +107,13 @@
         metadata:
           labels:
             machine_type: forklift
+            ansible-test-run: "{{ resource_info_run_id }}"
 
   - name: Query for all devices by label
     flightctl.core.flightctl_resource_info:
       <<: *connection_info
       kind: Device
-      label_selector: machine_type=forklift
+      label_selector: "machine_type=forklift,ansible-test-run={{ resource_info_run_id }}"
     register: device_with_label_result
 
   - name: Assert that the device info was fetched by label
@@ -117,8 +121,8 @@
       that:
         - device_with_label_result is success
         - device_with_label_result.result.data | length == 2
-        - device_with_label_result.result.data[0].metadata.name is match("ansible-integration-test-device-label-*")
-        - device_with_label_result.result.data[1].metadata.name is match("ansible-integration-test-device-label-*")
+        - device_name_with_label_1 in (device_with_label_result.result.data | map(attribute='metadata.name') | list)
+        - device_name_with_label_2 in (device_with_label_result.result.data | map(attribute='metadata.name') | list)
 
   - name: Query for all devices
     flightctl.core.flightctl_resource_info:
@@ -126,17 +130,18 @@
       kind: Device
     register: all_devices_result
 
-  - name: Assert that the device info was fetched by label
+  - name: Assert that the unfiltered list includes the test devices
     ansible.builtin.assert:
       that:
         - all_devices_result is success
-        - all_devices_result.result.data | length == 3
+        - test_devices | difference(all_devices_result.result.data | map(attribute='metadata.name') | list) | length == 0
 
   - name: Query for all devices with summary_only
     flightctl.core.flightctl_resource_info:
       <<: *connection_info
       kind: Device
       summary_only: True
+      label_selector: "ansible-test-run={{ resource_info_run_id }}"
     register: summary_only_result
 
   - name: Assert that the device summary info was fetched
@@ -151,6 +156,7 @@
       <<: *connection_info
       kind: Device
       limit: 2
+      label_selector: "ansible-test-run={{ resource_info_run_id }}"
     register: limit_result
 
   - name: Assert that the limited info was fetched
@@ -164,6 +170,7 @@
       <<: *connection_info
       kind: Device
       limit: 2
+      label_selector: "ansible-test-run={{ resource_info_run_id }}"
       continue_token: "{{ limit_result.result.metadata.continue }}"
     register: second_limit_result
 
@@ -177,6 +184,7 @@
       <<: *connection_info
       kind: Device
       field_selector: "metadata.name!={{ device_name }}"
+      label_selector: "ansible-test-run={{ resource_info_run_id }}"
     register: field_selector_result
 
   - name: Assert that the field selector filtered data was fetched
@@ -186,19 +194,13 @@
         - field_selector_result.result.data | length == 2
 
   always:
-    - name: Get all devices
-      flightctl.core.flightctl_resource_info:
-        <<: *connection_info
-        kind: Device
-      register: all_devices
-
-    - name: Delete all devices
+    - name: Delete the devices allocated to this test
       flightctl.core.flightctl_resource:
         <<: *connection_info
         kind: Device
         state: absent
-        name: "{{ item.metadata.name }}"
-      loop: "{{ all_devices.result.data }}"
+        name: "{{ item }}"
+      loop: "{{ test_devices }}"
 
     - name: Delete test fleet
       flightctl.core.flightctl_resource:

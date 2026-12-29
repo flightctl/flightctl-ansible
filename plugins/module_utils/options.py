@@ -9,8 +9,15 @@ __metaclass__ = type
 from dataclasses import dataclass, field
 from typing import List, Optional
 
-from .constants import LIST_ONLY_RESOURCES, NESTED_RESOURCES, ResourceType
+from .constants import API_MAPPING, LIST_ONLY_RESOURCES, NESTED_RESOURCES, ResourceType
 from .exceptions import ValidationException
+
+try:
+    from flightctl.models.enrollment_request_approval import EnrollmentRequestApproval
+except ImportError:
+    HAS_ENROLLMENT_DECISION_FIELDS = False
+else:
+    HAS_ENROLLMENT_DECISION_FIELDS = "resource_version" in EnrollmentRequestApproval.model_fields
 
 
 @dataclass
@@ -20,6 +27,8 @@ class ApprovalOptions:
     approved: bool
     approved_by: Optional[str] = None
     labels: Optional[dict] = None
+    reason: Optional[str] = None
+    resource_version: Optional[str] = None
 
     def __post_init__(self):
         if self.resource not in [ResourceType.CSR, ResourceType.ENROLLMENT]:
@@ -28,6 +37,20 @@ class ApprovalOptions:
             raise ValidationException("Name must be specified")
         if self.approved is None:
             raise ValidationException("Approved must be specified")
+        if self.reason is not None or self.resource_version is not None:
+            if self.resource is ResourceType.CSR:
+                raise ValidationException("reason and resource_version are only supported for EnrollmentRequest")
+            if not HAS_ENROLLMENT_DECISION_FIELDS:
+                raise ValidationException("Enrollment reason and resource_version require flightctl-client 1.5 or later")
+        if self.approved and self.reason is not None:
+            raise ValidationException("reason is only valid when rejecting an enrollment request")
+        if self.reason is not None and len(self.reason.strip()) > 1024:
+            raise ValidationException("reason must be at most 1024 characters after trimming whitespace")
+        if (
+            self.resource is ResourceType.ENROLLMENT and HAS_ENROLLMENT_DECISION_FIELDS
+            and not self.approved and self.labels
+        ):
+            raise ValidationException("labels are only valid when approving an enrollment request")
 
     def to_request_params(self):
         params = dict(
@@ -37,6 +60,10 @@ class ApprovalOptions:
             params['approvedBy'] = self.approved_by
         if self.labels:
             params['labels'] = self.labels
+        if self.reason is not None:
+            params['reason'] = self.reason
+        if self.resource_version is not None:
+            params['resourceVersion'] = self.resource_version
         return params
 
 
@@ -60,6 +87,8 @@ class GetOptions:
     def __post_init__(self):
         if not self.resource:
             raise ValidationException("Resource must be specified")
+        if self.resource is ResourceType.ENROLLMENT_APPROVAL_POLICY and self.resource not in API_MAPPING:
+            raise ValidationException("EnrollmentApprovalPolicy requires flightctl-client 1.5 or later")
         if self.name and self.resource in LIST_ONLY_RESOURCES:
             raise ValidationException(f"{self.resource.value} only supports listing, not fetching by name")
         if self.owner and self.resource not in [ResourceType.DEVICE, ResourceType.FLEET]:

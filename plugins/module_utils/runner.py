@@ -8,12 +8,12 @@ __metaclass__ = type
 
 from typing import Any, Dict, List, Tuple
 
-from .api_module import FlightctlAPIModule
+from .api_module import FlightctlAPIModule, validate_resource_definition
 from .constants import ResourceType
 from .exceptions import FlightctlException, ValidationException
 from .options import ApprovalOptions, GetOptions
 from .resources import create_definitions
-from .sdk_utils import normalize_sdk_output
+from .sdk_utils import serialize_sdk_output
 
 try:
     from flightctl.models.enrollment_request import EnrollmentRequest
@@ -59,6 +59,16 @@ def run_module(module: Any) -> None:
     results: List[Dict[str, Any]] = []
 
     definitions = get_definitions(module.params)
+    if module.check_mode and module.params.get("state") == "present":
+        # A dry run can exit on the first resource, so validate the entire input first.
+        try:
+            for definition in definitions:
+                validate_resource_definition(
+                    ResourceType(definition.get("kind")), definition
+                )
+        except ValueError as e:
+            raise ValidationException(str(e)) from e
+
     for definition in definitions:
         try:
             changed, result = perform_action(module, definition)
@@ -139,6 +149,9 @@ def perform_action(module, definition: Dict[str, Any]) -> Tuple[bool, Dict[str, 
 
             try:
                 if module.params.get("force_update"):
+                    if resource is ResourceType.ENROLLMENT_APPROVAL_POLICY:
+                        observed = existing_result.data[0].to_dict()["metadata"]["resourceVersion"]
+                        definition["metadata"].setdefault("resourceVersion", observed)
                     result = module.replace(resource, definition, parent_name)
                     changed |= True
                 else:
@@ -181,7 +194,7 @@ def perform_action(module, definition: Dict[str, Any]) -> Tuple[bool, Dict[str, 
     if result is None:
         raise FlightctlException("No result returned from operation.")
 
-    return changed, normalize_sdk_output(result.to_dict())
+    return changed, serialize_sdk_output(result)
 
 
 def perform_approval(module: FlightctlAPIModule) -> None:
@@ -208,7 +221,9 @@ def perform_approval(module: FlightctlAPIModule) -> None:
         name=module.params.get("name"),
         approved=module.params.get("approved"),
         approved_by=module.params.get("approved_by"),
-        labels=module.params.get("labels")
+        labels=module.params.get("labels"),
+        reason=module.params.get("reason"),
+        resource_version=module.params.get("resource_version"),
     )
 
     try:
@@ -219,10 +234,13 @@ def perform_approval(module: FlightctlAPIModule) -> None:
         existing = module.get(get_options)
         currently_approved = None
         if isinstance(existing, EnrollmentRequest):
-            try:
-                currently_approved = existing.status.approval.approved
-            except AttributeError:
-                pass
+            status = existing.status
+            if status and status.approval:
+                currently_approved = status.approval.approved
+            if status and getattr(status, "rejection", None):
+                currently_approved = any(c.type == "Approved" and c.status == "True" for c in status.conditions or [])
+                if approval_options.approved and not currently_approved and not approval_options.resource_version:
+                    raise ValidationException("resource_version is required to approve a manually rejected EnrollmentRequest")
         elif isinstance(existing, CertificateSigningRequest):
             try:
                 conditions = existing.status.conditions

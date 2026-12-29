@@ -58,6 +58,12 @@ extends_documentation_fragment:
 notes:
   - For resources other than O(kind=Device), O(resource_definition) must be specified when creating or
     updating a resource.
+  - O(kind=EnrollmentApprovalPolicy) is available with the v1.5 API client.
+    Updates use the observed C(metadata.resourceVersion). Include a reviewed C(metadata.resourceVersion) to reject concurrent changes since that version.
+  - Set C(spec.devicePullAccess) on an OCI Repository to deliver its configured registry credentials and transport settings to devices.
+  - Flight Control 1.5 does not support C(spec.firmware) on Devices or C(spec.template.spec.firmware) on Fleets.
+    The server generates C(configResources) for devices from OCI repositories with device pull access.
+  - Use C(oneTimeWindows) in a Device or Fleet template download or update schedule for date-specific maintenance.
 requirements:
   - jsonpatch
   - jsonschema
@@ -66,6 +72,20 @@ requirements:
 """
 
 EXAMPLES = r"""
+- name: Schedule a device update during a one-time maintenance window
+  flightctl.core.flightctl_resource:
+    kind: Device
+    name: device-01
+    resource_definition:
+      spec:
+        updatePolicy:
+          updateSchedule:
+            timeZone: Europe/Paris
+            oneTimeWindows:
+              - date: "2027-01-15"
+                startTime: "22:00"
+                startGraceDuration: 30m
+
 - name: Create a device
   flightctl.core.flightctl_resource:
     kind: Device
@@ -126,6 +146,21 @@ EXAMPLES = r"""
           controlPlaneActions:
             - url: https://example.com/hooks/enrollment
               timeout: 30s
+
+- name: Prepare an enrollment approval policy for amd64 devices
+  flightctl.core.flightctl_resource:
+    kind: EnrollmentApprovalPolicy
+    resource_definition:
+      apiVersion: flightctl.io/v1beta1
+      kind: EnrollmentApprovalPolicy
+      metadata:
+        name: default-approval
+      spec:
+        certificateName: enrollment-cert
+        enabled: false
+        matchExpression: 'systemInfo.architecture == "amd64"'
+        deviceLabels:
+          managed: "true"
 
 - name: Configure delta generation for a fleet
   flightctl.core.flightctl_resource:

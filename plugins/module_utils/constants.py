@@ -18,6 +18,7 @@ class ResourceType(Enum):
     CSR = "CertificateSigningRequest"
     DEVICE = "Device"
     ENROLLMENT = "EnrollmentRequest"
+    ENROLLMENT_APPROVAL_POLICY = "EnrollmentApprovalPolicy"
     ENROLLMENT_HOOK_POLICY = "EnrollmentHookPolicy"
     EVENT = "Event"
     FLEET = "Fleet"
@@ -79,14 +80,15 @@ try:
             AuthproviderApi, CatalogApi, DeviceApi, EventApi, FleetApi,
             LabelsyncmappingApi,
             CertificatesigningrequestApi, EnrollmenthookpolicyApi,
-            EnrollmentrequestApi,
+            "EnrollmentapprovalpolicyApi", EnrollmentrequestApi,
             OrganizationApi, RepositoryApi, ResourcesyncApi,
         ]
         model: Union[
             AuthProvider, Catalog, CatalogItem, Device, Event, Fleet,
             LabelSyncMapping,
             CertificateSigningRequest, EnrollmentHookPolicy,
-            EnrollmentRequest, Organization, Repository, ResourceSync,
+            "EnrollmentApprovalPolicy", EnrollmentRequest, Organization, Repository,
+            ResourceSync,
             EnrollmentConfig, TemplateVersion,
         ]
 
@@ -240,6 +242,20 @@ try:
             get='get_enrollment_config'
         )
     }
+    # Load 1.5 resources after registering every resource supported by 1.4.
+    from flightctl.api.enrollmentapprovalpolicy_api import EnrollmentapprovalpolicyApi
+    from flightctl.models.enrollment_approval_policy import EnrollmentApprovalPolicy
+
+    API_MAPPING[ResourceType.ENROLLMENT_APPROVAL_POLICY] = ApiResource(
+        api=EnrollmentapprovalpolicyApi,
+        model=EnrollmentApprovalPolicy,
+        get='get_enrollment_approval_policy',
+        create='create_enrollment_approval_policy',
+        list='list_enrollment_approval_policies',
+        patch='patch_enrollment_approval_policy',
+        replace='replace_enrollment_approval_policy',
+        delete='delete_enrollment_approval_policy',
+    )
 except ImportError as imp_exc:
     # Handled elsewhere
     pass
