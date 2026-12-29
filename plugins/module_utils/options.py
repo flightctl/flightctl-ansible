@@ -27,8 +27,8 @@ class ApprovalOptions:
     approved: bool
     approved_by: Optional[str] = None
     labels: Optional[dict] = None
-    reason: str | None = None
-    resource_version: str | None = None
+    reason: Optional[str] = None
+    resource_version: Optional[str] = None
 
     def __post_init__(self):
         if self.resource not in [ResourceType.CSR, ResourceType.ENROLLMENT]:
