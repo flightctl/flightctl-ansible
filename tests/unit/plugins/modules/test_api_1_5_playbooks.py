@@ -130,6 +130,97 @@ def test_resource_definition_reaches_create_without_losing_fields(
         assert field in result["msg"] and "1.5" in result["msg"]
 
 
+@pytest.mark.parametrize("kind", ["Device", "Fleet"])
+@pytest.mark.parametrize(
+    ("spec", "error"),
+    [
+        ({"firmware": {}}, "spec.firmware"),
+        ({"configResources": [{"type": "http"}]}, "configResources is rendered"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("exists", "options"),
+    [
+        (False, {}),
+        (True, {}),
+        (True, {"force_update": True}),
+        (False, {"_ansible_check_mode": True}),
+        (True, {"_ansible_check_mode": True}),
+    ],
+    ids=["create", "patch", "replace", "check-create", "check-update"],
+)
+def test_resource_rejects_unsupported_device_fields(
+    kind, spec, error, exists, options, capsys
+):
+    desired = {"template": {"spec": spec}} if kind == "Fleet" else spec
+    existing = resource(kind, {"template": {"spec": {}}} if kind == "Fleet" else {})
+    result, calls = run_module(
+        flightctl_resource,
+        {"resource_definition": resource(kind, desired), **options},
+        [response(existing) if exists else response({}, 404)],
+        capsys,
+        success=False,
+    )
+    assert error in result["msg"]
+    expected_methods = [] if options.get("_ansible_check_mode") else ["GET"]
+    assert [call.args[0] for call in calls] == expected_methods
+
+
+def test_check_mode_validates_every_device_in_list(capsys):
+    devices = {
+        "kind": "DeviceList",
+        "items": [resource("Device", {}), resource("Device", {"firmware": {}})],
+    }
+    result, calls = run_module(
+        flightctl_resource,
+        {"resource_definition": devices, "_ansible_check_mode": True},
+        [],
+        capsys,
+        success=False,
+    )
+    assert "spec.firmware" in result["msg"]
+    assert not calls
+
+
+def test_device_http_config_provider_reaches_create(capsys):
+    provider = {
+        "name": "settings",
+        "httpRef": {"repository": "settings", "filePath": "/etc/app.conf"},
+    }
+    device = resource("Device", {"config": [provider]})
+    result, calls = run_module(
+        flightctl_resource,
+        {"resource_definition": device},
+        [response({}, 404), response(device, 201)],
+        capsys,
+    )
+    assert result["changed"]
+    assert calls[1].kwargs["body"]["spec"]["config"] == [provider]
+
+
+@pytest.mark.skipif(
+    not HAS_DECISION_FIELDS, reason="Requires the 1.5 rendered Device response"
+)
+def test_rendered_device_info_preserves_scoped_registry_access(capsys):
+    registry = {
+        "type": "registry",
+        "name": "registry:registry.example",
+        "registry": "registry.example",
+        "scheme": "https",
+        "skipServerVerification": False,
+        "access": [{"scope": "edge", "consumers": [{"type": "os"}]}],
+    }
+    device = resource("Device", {"configResources": [registry]})
+    result, calls = run_module(
+        flightctl_resource_info,
+        {"kind": "Device", "name": "edge-01", "rendered": True},
+        [response(device)],
+        capsys,
+    )
+    assert urlsplit(calls[0].args[1]).path.endswith("/devices/edge-01/rendered")
+    assert result["result"]["data"][0]["spec"]["configResources"] == [registry]
+
+
 @pytest.mark.parametrize(
     ("kind", "selector"),
     [

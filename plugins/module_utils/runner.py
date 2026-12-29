@@ -8,7 +8,7 @@ __metaclass__ = type
 
 from typing import Any, Dict, List, Tuple
 
-from .api_module import FlightctlAPIModule
+from .api_module import FlightctlAPIModule, validate_resource_definition
 from .constants import ResourceType
 from .exceptions import FlightctlException, ValidationException
 from .options import ApprovalOptions, GetOptions
@@ -59,6 +59,16 @@ def run_module(module: Any) -> None:
     results: List[Dict[str, Any]] = []
 
     definitions = get_definitions(module.params)
+    if module.check_mode and module.params.get("state") == "present":
+        # A dry run can exit on the first resource, so validate the entire input first.
+        try:
+            for definition in definitions:
+                validate_resource_definition(
+                    ResourceType(definition.get("kind")), definition
+                )
+        except ValueError as e:
+            raise ValidationException(str(e)) from e
+
     for definition in definitions:
         try:
             changed, result = perform_action(module, definition)

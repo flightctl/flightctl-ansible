@@ -24,7 +24,7 @@ description:
   - v1.4 repository placement, catalog compatibility, event reasons/details,
     and vulnerability source fields are preserved in returned API objects.
   - Device responses expose config resources, enrollment credentials, update context, and device-log capabilities when reported by the server.
-    Firmware fields are available on servers that expose the firmware API.
+    In Flight Control 1.5, C(spec.configResources) on a rendered Device contains registry connection settings and scoped pull access.
   - Read C(status.agentStatusVersion) and C(status.systemInfo) on Devices, C(status.rejection) on EnrollmentRequests,
     and C(status.issuedAt) and C(status.revocation) on CertificateSigningRequests.
   - EnrollmentApprovalPolicy resources are available with the v1.5 API client.

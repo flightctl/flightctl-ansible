@@ -40,7 +40,6 @@ try:
     from flightctl.models.device_decommission_target_type import (
         DeviceDecommissionTargetType,
     )
-    from flightctl.models.device_spec import DeviceSpec
     from flightctl.models.enrollment_request_approval import EnrollmentRequestApproval
     from flightctl.models.list_meta import ListMeta
     from flightctl.models.oci_repo_spec import OciRepoSpec
@@ -80,7 +79,7 @@ class ListProtocol(Protocol):
         return {}
 
 
-def _validate_resource_definition(
+def validate_resource_definition(
     resource: ResourceType, definition: Dict[str, Any]
 ) -> None:
     spec = definition.get("spec")
@@ -95,8 +94,17 @@ def _validate_resource_definition(
         if "devicePullAccess" in spec and "device_pull_access" not in OciRepoSpec.model_fields:
             raise ValueError("devicePullAccess requires flightctl-client 1.5 or later")
     if resource in (ResourceType.DEVICE, ResourceType.FLEET):
-        if "firmware" in spec and "firmware" not in DeviceSpec.model_fields:
-            raise ValueError("firmware requires a client and server that expose the firmware API")
+        if "firmware" in spec:
+            path = (
+                "spec.template.spec.firmware"
+                if resource is ResourceType.FLEET
+                else "spec.firmware"
+            )
+            raise ValueError(f"The public Flight Control 1.5 API does not support {path}")
+        if spec.get("configResources") is not None:
+            raise ValueError(
+                "configResources is rendered by the server and cannot be set in a resource definition"
+            )
         policy = spec.get("updatePolicy")
         if isinstance(policy, dict) and "one_time_windows" not in UpdateSchedule.model_fields:
             for key in ("downloadSchedule", "updateSchedule"):
@@ -529,7 +537,7 @@ class FlightctlAPIModule(FlightctlModule):
         )
 
         try:
-            _validate_resource_definition(resource, definition)
+            validate_resource_definition(resource, definition)
             request_obj = api_type.model.from_dict(definition)
             if resource in NESTED_RESOURCES and parent_name:
                 return self.call_api(create_call, parent_name, request_obj)
@@ -565,7 +573,7 @@ class FlightctlAPIModule(FlightctlModule):
         Raises:
             FlightctlException: If the update fails or there are errors with the patch.
         """
-        _validate_resource_definition(resource, definition)
+        validate_resource_definition(resource, definition)
         changed: bool = False
         existing = existing_obj.to_dict()
         name = existing["metadata"]["name"]
@@ -640,7 +648,7 @@ class FlightctlAPIModule(FlightctlModule):
         )
 
         try:
-            _validate_resource_definition(resource, definition)
+            validate_resource_definition(resource, definition)
             request_obj = api_type.model.from_dict(definition)
             if resource in NESTED_RESOURCES and parent_name:
                 return self.call_api(replace_call, parent_name, name, request_obj)
